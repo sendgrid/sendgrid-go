@@ -11,7 +11,7 @@ import (
 )
 
 // ParsedEmail defines a multipart parsed email
-// Body and Attachments are only populated if the Raw option is checked on the SendGrid inbound configuration and are named for backwards compatability
+// Body and Attachments are only populated if the Raw option is checked on the SendGrid inbound configuration and are named for backwards compatibility
 type ParsedEmail struct {
 	// Header values are raw and not pre-processed by SendGrid. They may change depending on the email client. Use carefully
 	Headers map[string]string
