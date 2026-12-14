@@ -59,6 +59,102 @@ func TestV3AddContent(t *testing.T) {
 	assert.Equal(t, numOfContent, len(m.Content), fmt.Sprintf("Mail should have %d contents, got %d contents", numOfContent, len(m.Content)))
 }
 
+// contentTypes returns the types of the mail's contents, in order.
+func contentTypes(m *SGMailV3) []string {
+	types := make([]string, 0, len(m.Content))
+	for _, c := range m.Content {
+		types = append(types, c.Type)
+	}
+	return types
+}
+
+func TestV3AddContentOrdersByMIMEType(t *testing.T) {
+	m := NewV3Mail()
+	m.AddContent(
+		NewContent("text/x-amp-html", "amp"),
+		NewContent("text/html", "html"),
+		NewContent("application/json", "json"),
+		NewContent("text/plain", "plain"),
+	)
+
+	// text/plain first, text/html second, the other types in insertion order.
+	assert.Equal(t, []string{"text/plain", "text/html", "text/x-amp-html", "application/json"}, contentTypes(m))
+}
+
+func TestV3AddContentOrdersAcrossCalls(t *testing.T) {
+	m := NewV3Mail()
+	m.AddContent(NewContent("text/html", "html"))
+	m.AddContent(NewContent("text/plain", "plain"))
+	m.AddContent(NewContent("text/html", "html 2"))
+
+	assert.Equal(t, []string{"text/plain", "text/html", "text/html"}, contentTypes(m))
+}
+
+func TestV3AddContentKeepsOrderWithinType(t *testing.T) {
+	m := NewV3Mail()
+	m.AddContent(
+		NewContent("text/plain", "plain 1"),
+		NewContent("text/html", "html 1"),
+		NewContent("text/plain", "plain 2"),
+		NewContent("text/html", "html 2"),
+	)
+
+	assert.Equal(t, []string{"text/plain", "text/plain", "text/html", "text/html"}, contentTypes(m))
+	assert.Equal(t, "plain 1", m.Content[0].Value)
+	assert.Equal(t, "plain 2", m.Content[1].Value)
+	assert.Equal(t, "html 1", m.Content[2].Value)
+	assert.Equal(t, "html 2", m.Content[3].Value)
+}
+
+func TestV3AddContentTypeMatchingIsCaseAndParameterInsensitive(t *testing.T) {
+	m := NewV3Mail()
+	m.AddContent(
+		NewContent("TEXT/HTML", "html"),
+		NewContent("text/plain; charset=utf-8", "plain"),
+	)
+
+	assert.Equal(t, []string{"text/plain; charset=utf-8", "TEXT/HTML"}, contentTypes(m))
+}
+
+func TestV3AddContentSingleContent(t *testing.T) {
+	m := NewV3Mail()
+	m.AddContent(NewContent("text/html", "html"))
+
+	assert.Equal(t, []string{"text/html"}, contentTypes(m))
+}
+
+func TestV3AddContentNil(t *testing.T) {
+	m := NewV3Mail()
+	m.AddContent(nil, NewContent("text/html", "html"), nil, NewContent("text/plain", "plain"))
+
+	assert.Equal(t, 4, len(m.Content))
+	assert.Equal(t, "text/plain", m.Content[0].Type)
+	assert.Equal(t, "text/html", m.Content[1].Type)
+	assert.Nil(t, m.Content[2])
+	assert.Nil(t, m.Content[3])
+}
+
+func TestV3NewMailInitOrdersContent(t *testing.T) {
+	from := NewEmail("Example User", "test@example.com")
+	subject := "Hello World from the Twilio SendGrid Go Library"
+	to := NewEmail("Example User", "test@example.com")
+	m := NewV3MailInit(from, subject, to,
+		NewContent("text/html", "html"),
+		NewContent("text/plain", "plain"),
+	)
+
+	assert.Equal(t, []string{"text/plain", "text/html"}, contentTypes(m))
+}
+
+func TestV3NewSingleEmailOrdersContent(t *testing.T) {
+	from := NewEmail("Example User", "test@example.com")
+	subject := "Hello World from the Twilio SendGrid Go Library"
+	to := NewEmail("Example User", "test@example.com")
+	m := NewSingleEmail(from, subject, to, "plain", "html")
+
+	assert.Equal(t, []string{"text/plain", "text/html"}, contentTypes(m))
+}
+
 func TestV3AddAttachment(t *testing.T) {
 	numOfAttachments := 2
 	attachment := make([]*Attachment, 0)
