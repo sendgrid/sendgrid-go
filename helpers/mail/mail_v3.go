@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"mime"
 	"net/mail"
+	"sort"
 	"strings"
 )
 
@@ -182,7 +184,8 @@ func NewV3Mail() *SGMailV3 {
 	}
 }
 
-// NewV3MailInit ...
+// NewV3MailInit creates a mail with the given content, ordered by MIME type
+// as described in AddContent.
 func NewV3MailInit(from *Email, subject string, to *Email, content ...*Content) *SGMailV3 {
 	m := new(SGMailV3)
 	m.SetFrom(from)
@@ -209,9 +212,44 @@ func (s *SGMailV3) AddPersonalizations(p ...*Personalization) *SGMailV3 {
 	return s
 }
 
-// AddContent ...
+// contentTypeOrder lists the MIME types that must appear at the front of the
+// content array, in the order required by the /v3/mail/send API.
+var contentTypeOrder = []string{"text/plain", "text/html"}
+
+// contentTypeRank returns the position a content must occupy in the content
+// array: text/plain first, then text/html, then every other type. Contents of
+// the same rank keep the order in which they were added.
+func contentTypeRank(c *Content) int {
+	if c == nil {
+		return len(contentTypeOrder)
+	}
+	// MIME types are case-insensitive and may carry parameters, e.g.
+	// "text/plain; charset=utf-8". ParseMediaType lowercases the type and
+	// strips the parameters; fall back to the raw type when it is malformed.
+	mediaType := c.Type
+	if parsed, _, err := mime.ParseMediaType(c.Type); err == nil {
+		mediaType = parsed
+	} else {
+		mediaType = strings.ToLower(strings.TrimSpace(mediaType))
+	}
+	for i, t := range contentTypeOrder {
+		if mediaType == t {
+			return i
+		}
+	}
+	return len(contentTypeOrder)
+}
+
+// AddContent adds content to the mail body. The /v3/mail/send API rejects a
+// content array that is not ordered by MIME type (RFC 1341 section 7.2), so
+// the contents are kept ordered: text/plain first, then text/html, then any
+// other type. Contents of the same type keep the order in which they were
+// added.
 func (s *SGMailV3) AddContent(c ...*Content) *SGMailV3 {
 	s.Content = append(s.Content, c...)
+	sort.SliceStable(s.Content, func(i, j int) bool {
+		return contentTypeRank(s.Content[i]) < contentTypeRank(s.Content[j])
+	})
 	return s
 }
 
