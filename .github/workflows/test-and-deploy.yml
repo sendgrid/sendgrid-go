@@ -5,15 +5,13 @@ on:
     tags: [ '*' ]
   pull_request:
     branches: [ main ]
-  schedule:
-    # Run automatically at 8AM PST Monday-Friday
-    - cron: '0 15 * * 1-5'
   workflow_dispatch:
 
 jobs:
   test:
     name: Test - Go ${{ matrix.go }}
-    runs-on: ubuntu-x64
+    # Fork PRs run on GitHub's standard runners, without Artifactory or secrets (ADR 0057).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ubuntu-x64' }}
     if: github.repository_owner == 'sendgrid'
     timeout-minutes: 20
     permissions:
