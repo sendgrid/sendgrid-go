@@ -37,8 +37,14 @@ jobs:
           echo "GOBIN=$HOME/bin" >> $GITHUB_ENV
           echo "GO111MODULE=off" >> $GITHUB_ENV
 
+      # make test-docker runs the mock server with Docker Compose, which the ubuntu-x64 image doesn't include.
+      - name: Install Docker Compose
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y docker-compose
+
       - name: Run Tests
-        run: make test-docker
+        run: make test-docker version=${{ matrix.go }}
 
   deploy:
     name: Deploy
