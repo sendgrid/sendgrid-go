@@ -1,16 +1,14 @@
-FROM golang:1.21.11
+ARG version=1.22
+FROM golang:${version}
 
-ENV GO111MODULE 'off'
-
-COPY prism/prism/nginx/cert.crt /usr/local/share/ca-certificates/cert.crt
+# Trust the mock server's api.sendgrid.com certificate (see mock-server/).
+COPY mock-server/nginx/cert.crt /usr/local/share/ca-certificates/cert.crt
 RUN update-ca-certificates
 
-WORKDIR /go/src/github.com/sendgrid/sendgrid-go
+WORKDIR /app
 COPY . .
 
-RUN make install
-
-# Use the last version of testify that works for older go versions, and then
-# re-install to update dependencies.
-RUN (cd /go/src/github.com/stretchr/testify && git checkout v1.6.0)
-RUN make install
+# This repo has no go.mod, and the GOPATH-mode `go get` that `make install` runs was
+# removed in Go 1.22. Test in module mode with a throwaway go.mod (not committed).
+ENV GOTOOLCHAIN=local
+RUN go mod init github.com/sendgrid/sendgrid-go && go get -t ./...
